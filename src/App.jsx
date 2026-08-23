@@ -11,11 +11,14 @@ import {
   Clock3,
   Coffee,
   Compass,
+  Database,
   Dumbbell,
   Flame,
   Globe2,
   Heart,
   LocateFixed,
+  LogIn,
+  LogOut,
   Loader2,
   Map,
   MapPin,
@@ -37,6 +40,14 @@ import {
   Zap,
 } from 'lucide-react';
 import './styles.css';
+import {
+  hasFirebaseConfig,
+  signInWithGoogle,
+  signOutAura,
+  subscribeToAuraAuth,
+  upsertAuraUser,
+  writeAuraEvent,
+} from './firebaseClient';
 
 const cities = [
   {
@@ -423,6 +434,27 @@ function SoundToggle({ enabled, onToggle }) {
   );
 }
 
+function initialsFor(user, fallback = 'JG') {
+  const source = user?.displayName || user?.email || fallback;
+  const parts = source
+    .replace(/@.*/, '')
+    .split(/\s|\.|-/)
+    .filter(Boolean);
+
+  return (parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : source.slice(0, 2)).toUpperCase();
+}
+
+function UserAvatar({ user, size = '', className = '' }) {
+  const avatarClass = ['user-avatar', size ? `user-avatar--${size}` : '', className].filter(Boolean).join(' ');
+
+  return (
+    <div className={avatarClass}>
+      {user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : <span>{initialsFor(user)}</span>}
+      <i />
+    </div>
+  );
+}
+
 function CoachPanel({ profile, city, userMood, activePlan }) {
   const [coach, setCoach] = useState(() => deterministicCoach(profile, city.name));
   const [loading, setLoading] = useState(false);
@@ -630,6 +662,9 @@ function App() {
   const [activeNav, setActiveNav] = useState('discover');
   const [showFilters, setShowFilters] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('aura-sound') === 'on');
+  const [authUser, setAuthUser] = useState(null);
+  const [authReady, setAuthReady] = useState(!hasFirebaseConfig);
+  const [authBusy, setAuthBusy] = useState(false);
   const plansRef = useRef(null);
   const toastTimer = useRef(null);
 
@@ -654,6 +689,9 @@ function App() {
   const profile = filteredProfiles[profileIndex % filteredProfiles.length] || profilesForCity[0] || profiles[0];
   const nextProfile = filteredProfiles[(profileIndex + 1) % filteredProfiles.length] || profile;
   const activePlan = plansForCity.find((plan) => joinedPlans.includes(plan.id)) || plansForCity[0];
+  const userName = authUser?.displayName?.split(' ')[0] || 'Jorge';
+  const userSubtitle = authUser?.email || 'Explorador local';
+  const userInitials = initialsFor(authUser);
 
   const nearbyCount = useMemo(() => {
     const cityBase = profilesForCity.length + plansForCity.length;
@@ -668,6 +706,30 @@ function App() {
   useEffect(() => {
     setProfileIndex(0);
   }, [cityId, moodFilter, timeFilter]);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeToAuraAuth((user) => {
+      if (!active) return;
+      setAuthUser(user);
+      setAuthReady(true);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authUser) return;
+    void upsertAuraUser(authUser, {
+      cityId: city.id,
+      cityLabel: city.label,
+      radius: city.radius,
+      updatedFrom: 'auraloop-client',
+    });
+  }, [authUser, city.id, city.label, city.radius]);
 
   const notify = (message, tone = 'default') => {
     setToast({ message, tone });
@@ -701,6 +763,43 @@ function App() {
 
   const advance = () => setProfileIndex((current) => (current + 1) % Math.max(filteredProfiles.length, 1));
 
+  const handleGoogleLogin = async () => {
+    if (!hasFirebaseConfig) {
+      notify('Firebase todavía no está conectado a este deploy');
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      const result = await signInWithGoogle();
+      await upsertAuraUser(result.user, {
+        cityId: city.id,
+        cityLabel: city.label,
+        radius: city.radius,
+        onboardingSource: 'google-oauth',
+      });
+      notify(`Bienvenido, ${result.user.displayName?.split(' ')[0] || 'explorador'}`, 'match');
+    } catch (error) {
+      if (error?.code !== 'auth/popup-closed-by-user') {
+        notify('No se pudo conectar Google por ahora');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      await signOutAura();
+      notify('Sesión cerrada');
+    } catch {
+      notify('No se pudo cerrar sesión');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const skipProfile = () => {
     playTone('skip');
     notify(`Ocultaste a ${profile.name} por ahora`);
@@ -710,6 +809,11 @@ function App() {
   const likeProfile = () => {
     playTone('match');
     setMatches((current) => (current.some((match) => match.id === profile.id) ? current : [profile, ...current]));
+    void writeAuraEvent(authUser?.uid, 'aura_given', {
+      profileId: profile.id,
+      cityId: city.id,
+      approximateArea: profile.area,
+    });
     setModal({ type: 'match', profile });
     notify(`Aura compatible con ${profile.name}`, 'match');
     advance();
@@ -717,12 +821,22 @@ function App() {
 
   const waveProfile = () => {
     playTone('tap');
+    void writeAuraEvent(authUser?.uid, 'wave_started', {
+      profileId: profile.id,
+      cityId: city.id,
+      approximateArea: profile.area,
+    });
     setModal({ type: 'message', profile });
   };
 
   const togglePlan = (plan) => {
     const joined = joinedPlans.includes(plan.id);
     setJoinedPlans((current) => (joined ? current.filter((id) => id !== plan.id) : [...current, plan.id]));
+    void writeAuraEvent(authUser?.uid, joined ? 'plan_left' : 'plan_joined', {
+      planId: plan.id,
+      cityId: city.id,
+      approximateArea: plan.area,
+    });
     notify(joined ? `Saliste de ${plan.title}` : `Te uniste a ${plan.title}`);
   };
 
@@ -769,6 +883,12 @@ function App() {
 
     setPlans((current) => [newPlan, ...current]);
     setJoinedPlans((current) => [newPlan.id, ...current]);
+    void writeAuraEvent(authUser?.uid, 'plan_created', {
+      planId: newPlan.id,
+      title: newPlan.title,
+      cityId: city.id,
+      approximateArea: newPlan.area,
+    });
     setModal(null);
     notify('Plan creado en modo MVP');
   };
@@ -796,8 +916,8 @@ function App() {
               <Bell size={19} />
               <span className="notification-dot" />
             </button>
-            <button className="mini-user" onClick={() => setModal({ type: 'user-profile' })} aria-label="Abrir perfil">
-              <span>JG</span>
+            <button className={`mini-user ${authUser ? 'is-authenticated' : ''}`} onClick={() => setModal({ type: 'user-profile' })} aria-label="Abrir perfil">
+              {authUser?.photoURL ? <img src={authUser.photoURL} alt="" referrerPolicy="no-referrer" /> : <span>{userInitials}</span>}
               <i />
             </button>
           </div>
@@ -807,14 +927,11 @@ function App() {
           <aside className="side-panel side-panel--left">
             <section className="user-card surface-card">
               <div className="user-card__head">
-                <div className="user-avatar">
-                  <span>JG</span>
-                  <i />
-                </div>
+                <UserAvatar user={authUser} />
                 <div>
                   <p className="eyebrow">TU PERFIL</p>
-                  <h2>Jorge</h2>
-                  <p className="muted">Explorador local</p>
+                  <h2>{userName}</h2>
+                  <p className="muted">{userSubtitle}</p>
                 </div>
                 <button className="icon-button icon-button--ghost" onClick={() => setModal({ type: 'user-profile' })} aria-label="Opciones de perfil">
                   <MoreHorizontal size={19} />
@@ -847,6 +964,26 @@ function App() {
                   <strong>4.9</strong>
                   <span>vibe</span>
                 </div>
+              </div>
+              <div className={`auth-strip ${authUser ? 'is-signed-in' : ''}`}>
+                <span>
+                  {authUser ? <Database size={17} /> : <ShieldCheck size={17} />}
+                </span>
+                <div>
+                  <strong>{authUser ? 'Google conectado' : hasFirebaseConfig ? 'Google OAuth listo' : 'Firebase pendiente'}</strong>
+                  <p>
+                    {authUser
+                      ? 'Tu perfil se sincroniza con Firestore.'
+                      : hasFirebaseConfig
+                        ? 'Conecta tu cuenta para guardar planes y matches.'
+                        : 'Agrega las variables Firebase para activar usuarios reales.'}
+                  </p>
+                </div>
+                {hasFirebaseConfig && (
+                  <button onClick={authUser ? handleSignOut : handleGoogleLogin} disabled={authBusy || !authReady}>
+                    {authBusy ? <Loader2 size={15} className="spin" /> : authUser ? <LogOut size={15} /> : <LogIn size={15} />}
+                  </button>
+                )}
               </div>
             </section>
 
@@ -1233,9 +1370,7 @@ function App() {
             <Sparkles size={26} />
           </div>
           <div className="match-faces">
-            <div className="user-avatar user-avatar--large">
-              <span>JG</span>
-            </div>
+            <UserAvatar user={authUser} size="large" />
             <Heart size={30} fill="currentColor" />
             <AvatarArt profile={modal.profile} small />
           </div>
@@ -1293,6 +1428,11 @@ function App() {
             className="message-form"
             onSubmit={(event) => {
               event.preventDefault();
+              void writeAuraEvent(authUser?.uid, 'message_sent', {
+                profileId: modal.profile.id,
+                cityId: city.id,
+                approximateArea: modal.profile.area,
+              });
               setModal(null);
               notify(`Mensaje enviado a ${modal.profile.name}`);
             }}
@@ -1380,18 +1520,36 @@ function App() {
       {modal?.type === 'user-profile' && (
         <Modal title="Mi perfil" onClose={() => setModal(null)} className="user-modal">
           <div className="user-modal__hero">
-            <div className="user-avatar user-avatar--xl">
-              <span>JG</span>
-              <i />
-            </div>
+            <UserAvatar user={authUser} size="xl" />
             <button className="camera-button" aria-label="Cambiar foto">
               <Camera size={17} />
             </button>
           </div>
-          <h2>Jorge</h2>
-          <p className="modal-subtitle">Explorador local · {city.label}</p>
+          <h2>{userName}</h2>
+          <p className="modal-subtitle">{authUser ? authUser.email : 'Explorador local'} · {city.label}</p>
           <div className="profile-modal__score">
             <Flame size={16} fill="currentColor" /> 640 aura esta semana
+          </div>
+          <div className={`auth-status-card ${authUser ? 'is-signed-in' : ''}`}>
+            <span>
+              {authUser ? <Database size={20} /> : <LogIn size={20} />}
+            </span>
+            <div>
+              <strong>{authUser ? 'Perfil guardado en Firestore' : hasFirebaseConfig ? 'Conecta Google para guardar tu aura' : 'Firebase Auth pendiente'}</strong>
+              <p>
+                {authUser
+                  ? 'Guardamos email, nombre, foto pública y zona aproximada. Nunca coordenadas exactas.'
+                  : hasFirebaseConfig
+                    ? 'Usaremos Google OAuth y crearemos tu documento en users/{uid}.'
+                    : 'Cuando agregues la config Firebase de AuraLoop, este botón activará OAuth real.'}
+              </p>
+            </div>
+            {hasFirebaseConfig && (
+              <button className="secondary-button" onClick={authUser ? handleSignOut : handleGoogleLogin} disabled={authBusy || !authReady}>
+                {authBusy ? <Loader2 size={16} className="spin" /> : authUser ? <LogOut size={16} /> : <LogIn size={16} />}
+                {authUser ? 'Salir' : 'Google'}
+              </button>
+            )}
           </div>
           <div className="user-modal__stats">
             <div>
@@ -1426,7 +1584,14 @@ function App() {
               <ShieldCheck size={17} />
               <span>
                 <small>Confianza</small>
-                <strong>Perfil verificado</strong>
+                <strong>{authUser ? 'Google OAuth activo' : 'Perfil demo verificado'}</strong>
+              </span>
+            </div>
+            <div>
+              <Database size={17} />
+              <span>
+                <small>Base de usuarios</small>
+                <strong>{hasFirebaseConfig ? 'Firestore listo para users/{uid}' : 'Esperando Firebase config'}</strong>
               </span>
             </div>
           </div>

@@ -16,6 +16,7 @@ AuraLoop is a responsive-first React/Vite MVP for discovering nearby people and 
 - Responsive desktop and mobile layouts with a bottom navigation on phones.
 - Optional sound effects controlled by the user.
 - Map mode with a stylized fallback and optional Google Maps JavaScript API support.
+- Optional Firebase Google Auth and Firestore user persistence when Vercel `VITE_FIREBASE_*` variables are present.
 - `POST /api/aura-coach` Vercel Function for AI icebreakers and safety-aware plan suggestions.
 
 ## Environment Variables
@@ -23,9 +24,17 @@ AuraLoop is a responsive-first React/Vite MVP for discovering nearby people and 
 Frontend:
 
 ```bash
+VITE_FIREBASE_API_KEY=your_firebase_web_api_key
+VITE_FIREBASE_AUTH_DOMAIN=auraloop-latam-mvp.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=auraloop-latam-mvp
+VITE_FIREBASE_STORAGE_BUCKET=auraloop-latam-mvp.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+VITE_FIREBASE_APP_ID=your_web_app_id
 VITE_GOOGLE_MAPS_API_KEY=your_browser_restricted_google_maps_key
 VITE_USE_LOCAL_API=true
 ```
+
+Firebase web config values are browser config, not server secrets, but they must be paired with Google OAuth domain restrictions and Firestore Security Rules. Without these variables, the MVP stays in demo mode and does not attempt Google sign-in.
 
 `VITE_USE_LOCAL_API` is only useful when running a local Vercel dev server that serves `/api/aura-coach`; static Vite preview uses the built-in local fallback to avoid noisy 404s.
 
@@ -61,7 +70,9 @@ For local API testing, run through Vercel tooling so `/api/aura-coach` is served
 - Link the local checkout to the existing Vercel AuraLoop project before deploying.
 - Keep `CEREBRAS_API_KEY` server-side only.
 - Restrict `VITE_GOOGLE_MAPS_API_KEY` by domain in Google Cloud.
-- The current MVP uses sample data and session-local state; it does not persist real profiles, messages, plans, or precise locations.
+- Add `auraloop.vercel.app` and local dev hosts to Firebase Authentication authorized domains.
+- Firestore writes are limited to the signed-in user's own `users/{uid}` document and `users/{uid}/events/*` in the intended ruleset.
+- The MVP still uses sample discovery data; Firebase only persists the signed-in user profile and lightweight user events.
 
 ## Safety Boundaries
 
