@@ -1,51 +1,71 @@
-# AuraLoop — React POC
+# AuraLoop
 
-**Concepto:** app social para descubrir personas y planes cercanos con intereses compatibles: “farmea aura”. UI **dark‑mode**, colores **negro, violeta & lima**.
+AuraLoop is a responsive-first React/Vite MVP for discovering nearby people and public plans with compatible "aura" across Mexico and Latin America. The product positioning is social discovery, not dating: low-pressure plans, approximate zones, public meeting points, and AI-assisted conversation starters.
 
-## Demo rápida
-Abre `demo.html` y navega sin instalar nada.
+## Product Direction
 
-## Run local
+- Spanish-first experience for Mexico/LATAM.
+- CDMX-first discovery with sample expansion points for Guadalajara, Monterrey, and Bogotá.
+- "Farmear aura" is treated as playful social energy: charisma, presence, and good plans without forcing a performative dating flow.
+- Safety language is part of the product surface: approximate location, verified profiles, public plans, and user consent before exact meeting points.
+
+## Features
+
+- Profile discovery cards with skip, greet, and give-aura actions.
+- Matches, message modal, profile modal, city selector, and local plan creation.
+- Responsive desktop and mobile layouts with a bottom navigation on phones.
+- Optional sound effects controlled by the user.
+- Map mode with a stylized fallback and optional Google Maps JavaScript API support.
+- `POST /api/aura-coach` Vercel Function for AI icebreakers and safety-aware plan suggestions.
+
+## Environment Variables
+
+Frontend:
+
 ```bash
-npm install
-npm run dev   # Vite dev server (http://localhost:5173)
+VITE_GOOGLE_MAPS_API_KEY=your_browser_restricted_google_maps_key
+VITE_USE_LOCAL_API=true
 ```
 
-## Build producción
+`VITE_USE_LOCAL_API` is only useful when running a local Vercel dev server that serves `/api/aura-coach`; static Vite preview uses the built-in local fallback to avoid noisy 404s.
+
+Server-side Vercel Function:
+
 ```bash
-npm run build   # genera ./dist
-npm run preview # sirve ./dist
+CEREBRAS_API_KEY=your_cerebras_key
+AI_MODEL=gpt-oss-120b
 ```
 
-## Interacciones
-- Deslizar tarjetas (pasar, saludar, dar aura)
-- Ver y crear planes locales
-- Abrir chats y matches
-- Filtros por tiempo y vibe
-- Navegación con barra inferior y móvil responsive
+`AI_MODEL` is optional. If no AI key is configured, AuraLoop returns local deterministic suggestions so the app stays usable.
 
-## Estructura
-```
-aura-loop/
-├─ public/
-│   ├─ auraloop-logo.svg   # logo principal
-│   └─ favicon.svg        # icono del sitio
-├─ src/
-│   ├─ App.jsx            # lógica e UI completa (ver código adj.)
-│   ├─ styles.css         # estilos dark‑mode & tema (lime, violet)
-│   └─ main.jsx            # bootstrap React
-├─ demo.html               # demo estática con todo incluido
-├─ README.md               # este archivo
-├─ package.json            # dependencias (react, lucide‑react, vite)
-└─ vite.config.js         # config Vite + React plugin
+## Local Development
+
+```bash
+npm ci
+npm run dev
 ```
 
-## Seguridad
-- Los perfiles/ubicaciones son ficticios.
-- En producción mostrar solo distancia aproximada.
-- Pedir consentimiento antes de compartir punto exacto.
-- Verificación, bloqueos y notificaciones de abuso son obligatorios.
+Vite will serve the app at `http://localhost:5173`.
 
----
+## Production Build
 
-**¡Listo!** La app está empaquetada y lista para subir a GitHub y Vercel.
+```bash
+npm run build
+npm run preview
+```
+
+For local API testing, run through Vercel tooling so `/api/aura-coach` is served as a Function.
+
+## Deployment Notes
+
+- Link the local checkout to the existing Vercel AuraLoop project before deploying.
+- Keep `CEREBRAS_API_KEY` server-side only.
+- Restrict `VITE_GOOGLE_MAPS_API_KEY` by domain in Google Cloud.
+- The current MVP uses sample data and session-local state; it does not persist real profiles, messages, plans, or precise locations.
+
+## Safety Boundaries
+
+- Do not show exact user coordinates.
+- Use public meeting points for first plans.
+- Keep provider errors and secret names out of public responses.
+- Add account auth, reporting, blocking, moderation, and persistence before a real social launch.
