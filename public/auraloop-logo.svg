@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 50">
+  <defs>
+    <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#d8ff59"/>
+      <stop offset="100%" style="stop-color:#baf239"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Logo mark (circle with star) -->
+  <g transform="translate(25, 25)">
+    <!-- Main circle -->
+    <circle cx="0" cy="0" r="18" fill="none" stroke="url(#logoGradient)" stroke-width="4"/>
+    
+    <!-- Star -->
+    <path d="M 12 -18 L 15 -8 L 25 -5 L 15 -2 L 12 8 L 8 -2 L -2 -5 L 8 -8 Z" 
+          fill="#9272ff" 
+          stroke="#6f4dff" 
+          stroke-width="1"/>
+  </g>
+  
+  <!-- Brand name -->
+  <text x="55" y="32" 
+        font-family="Inter, system-ui, -apple-system, sans-serif" 
+        font-size="24" 
+        font-weight="850" 
+        fill="#f7f7fb" 
+        letter-spacing="-0.8">
+    AuraLoop
+  </text>
+</svg>
