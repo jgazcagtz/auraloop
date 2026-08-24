@@ -39,6 +39,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import {
   hasFirebaseConfig,
@@ -308,6 +309,21 @@ const initialPlans = [
 
 const timeFilters = ['Todos', 'Ahora', 'Hoy', 'Esta semana'];
 const moodFilters = ['Todos', 'Creativo', 'Café', 'Música', 'Fitness', 'Cultura'];
+const openFreeMapStyle = 'https://tiles.openfreemap.org/styles/fiord';
+
+function createMapPopup(title, detail) {
+  const content = document.createElement('div');
+  content.className = 'map-popup';
+
+  const titleNode = document.createElement('strong');
+  titleNode.textContent = title;
+
+  const detailNode = document.createElement('span');
+  detailNode.textContent = detail;
+
+  content.append(titleNode, detailNode);
+  return content;
+}
 
 const deterministicCoach = (profile, cityName) => ({
   suggestions: [
@@ -319,39 +335,6 @@ const deterministicCoach = (profile, cityName) => ({
   fallback: true,
   provider: 'local',
 });
-
-let mapsPromise;
-
-function loadGoogleMaps(apiKey) {
-  if (window.google?.maps) return Promise.resolve();
-  if (mapsPromise) return mapsPromise;
-
-  mapsPromise = new Promise((resolve, reject) => {
-    const callbackName = `__auraMapsReady_${Date.now()}`;
-    const script = document.createElement('script');
-    const params = new URLSearchParams({
-      key: apiKey,
-      v: 'weekly',
-      callback: callbackName,
-    });
-
-    window[callbackName] = () => {
-      delete window[callbackName];
-      resolve();
-    };
-
-    script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
-    script.async = true;
-    script.defer = true;
-    script.onerror = () => {
-      delete window[callbackName];
-      reject(new Error('maps_load_failed'));
-    };
-    document.head.appendChild(script);
-  });
-
-  return mapsPromise;
-}
 
 function Brand({ compact = false }) {
   return (
@@ -534,73 +517,106 @@ function CoachPanel({ profile, city, userMood, activePlan }) {
 
 function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }) {
   const mapRef = useRef(null);
+  const mapInstance = useRef(null);
+  const onSelectProfileRef = useRef(onSelectProfile);
   const [mapReady, setMapReady] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
-  const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+
+  useEffect(() => {
+    onSelectProfileRef.current = onSelectProfile;
+  }, [onSelectProfile]);
 
   useEffect(() => {
     let cancelled = false;
+    let loaded = false;
+    let fallbackTimer;
+    const markers = [];
 
-    const loadMap = async () => {
-      if (!mapsKey || !mapRef.current) {
+    const initializeMap = async () => {
+      if (!mapRef.current) {
         setMapReady(false);
+        setMapFailed(true);
         return;
       }
 
       try {
-        await loadGoogleMaps(mapsKey);
+        const maplibregl = await import('maplibre-gl');
         if (cancelled || !mapRef.current) return;
 
-        const map = new window.google.maps.Map(mapRef.current, {
-          center: city.center,
-          zoom: 14,
-          disableDefaultUI: true,
-          backgroundColor: '#111118',
-          styles: [
-            { elementType: 'geometry', stylers: [{ color: '#191927' }] },
-            { elementType: 'labels.text.fill', stylers: [{ color: '#c8c4d8' }] },
-            { elementType: 'labels.text.stroke', stylers: [{ color: '#111118' }] },
-            { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-            { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2a2940' }] },
-            { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#172939' }] },
-          ],
+        const map = new maplibregl.Map({
+          container: mapRef.current,
+          style: openFreeMapStyle,
+          center: [city.center.lng, city.center.lat],
+          zoom: 13.4,
+          attributionControl: false,
+          cooperativeGestures: true,
+          pitch: 18,
+          bearing: -8,
         });
 
-        profilesForCity.slice(0, 5).forEach((item) => {
-          const marker = new window.google.maps.Marker({
-            position: item.point,
-            map,
-            title: `${item.name} · ${item.area}`,
-            icon: {
-              path: window.google.maps.SymbolPath.CIRCLE,
-              fillColor: '#d8ff59',
-              fillOpacity: 0.92,
-              strokeColor: '#0b0b10',
-              strokeWeight: 3,
-              scale: 8,
-            },
+        mapInstance.current = map;
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
+
+        fallbackTimer = window.setTimeout(() => {
+          if (!cancelled && !loaded) {
+            setMapReady(false);
+            setMapFailed(true);
+          }
+        }, 9000);
+
+        const activateMap = () => {
+          if (cancelled || loaded) return;
+          loaded = true;
+          window.clearTimeout(fallbackTimer);
+
+          profilesForCity.slice(0, 5).forEach((item) => {
+            const element = document.createElement('button');
+            element.type = 'button';
+            element.className = 'map-marker map-marker--person';
+            element.setAttribute('aria-label', `Ver a ${item.name} en ${item.area}`);
+            element.innerHTML = `<span>${item.name.slice(0, 1)}</span><strong>${item.distance}</strong>`;
+            element.addEventListener('click', () => onSelectProfileRef.current(item.id));
+
+            const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+              .setLngLat([item.point.lng, item.point.lat])
+              .setPopup(
+                new maplibregl.Popup({ offset: 20, closeButton: false }).setDOMContent(
+                  createMapPopup(`${item.name}, ${item.age}`, `${item.area} · ${item.vibe}`),
+                ),
+              )
+              .addTo(map);
+            markers.push(marker);
           });
-          marker.addListener('click', () => onSelectProfile(item.id));
-        });
 
-        plansForCity.slice(0, 5).forEach((plan) => {
-          new window.google.maps.Marker({
-            position: plan.point,
-            map,
-            title: plan.title,
-            icon: {
-              path: window.google.maps.SymbolPath.BACKWARD_CLOSED_ARROW,
-              fillColor: '#9272ff',
-              fillOpacity: 0.95,
-              strokeColor: '#0b0b10',
-              strokeWeight: 2,
-              scale: 6,
-            },
+          plansForCity.slice(0, 5).forEach((plan) => {
+            const element = document.createElement('div');
+            element.className = 'map-marker map-marker--plan';
+            element.innerHTML = '<span>+</span>';
+
+            const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+              .setLngLat([plan.point.lng, plan.point.lat])
+              .setPopup(
+                new maplibregl.Popup({ offset: 18, closeButton: false }).setDOMContent(
+                  createMapPopup(plan.title, `${plan.area} · ${plan.time}`),
+                ),
+              )
+              .addTo(map);
+            markers.push(marker);
           });
-        });
 
-        setMapReady(true);
-        setMapFailed(false);
+          setMapReady(true);
+          setMapFailed(false);
+          window.setTimeout(() => map.resize(), 120);
+        };
+
+        map.once('styledata', () => window.setTimeout(activateMap, 250));
+        map.once('load', activateMap);
+
+        map.on('error', () => {
+          if (!cancelled && !loaded) {
+            setMapReady(false);
+          }
+        });
       } catch {
         if (!cancelled) {
           setMapReady(false);
@@ -609,15 +625,34 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
       }
     };
 
-    loadMap();
+    initializeMap();
+
     return () => {
       cancelled = true;
+      window.clearTimeout(fallbackTimer);
+      markers.forEach((marker) => marker.remove());
+      mapInstance.current?.remove();
+      mapInstance.current = null;
     };
-  }, [city, mapsKey, onSelectProfile, plansForCity, profilesForCity]);
+  }, [city, plansForCity, profilesForCity]);
+
+  const centerMap = () => {
+    if (mapInstance.current) {
+      mapInstance.current.flyTo({
+        center: [city.center.lng, city.center.lat],
+        zoom: 13.8,
+        essential: true,
+      });
+      return;
+    }
+
+    onSelectProfileRef.current(profilesForCity[0]?.id);
+  };
 
   return (
     <div className="map-shell">
-      <div className={`google-map ${mapReady ? 'is-ready' : ''}`} ref={mapRef} aria-hidden={!mapReady} />
+      <div className={`live-map ${mapReady ? 'is-ready' : ''}`} ref={mapRef} aria-hidden={!mapReady} />
+      {mapReady && !mapFailed && <div className="map-grid-overlay" aria-hidden="true" />}
       {(!mapReady || mapFailed) && (
         <div className="map-demo" role="img" aria-label={`Mapa aproximado de ${city.label}`}>
           <div className="map-demo__roads map-demo__roads--one" />
@@ -628,7 +663,7 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
             <button
               key={item.id}
               className={`map-person map-person--${index + 1}`}
-              onClick={() => onSelectProfile(item.id)}
+              onClick={() => onSelectProfileRef.current(item.id)}
               aria-label={`Ver a ${item.name}`}
             >
               <AvatarArt profile={item} small />
@@ -637,12 +672,17 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
           ))}
         </div>
       )}
-      <button className="map-center" onClick={() => onSelectProfile(profilesForCity[0]?.id)} aria-label="Centrar zona">
+      <button className="map-center" onClick={centerMap} aria-label="Centrar zona">
         <LocateFixed size={20} />
       </button>
       <div className="map-privacy">
         <ShieldCheck size={15} />
-        <span>Zonas aproximadas</span>
+        <span>
+          <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>
+          {' · '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OSM</a>
+          {' · zonas aproximadas'}
+        </span>
       </div>
     </div>
   );
