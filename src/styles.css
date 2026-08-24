@@ -3186,3 +3186,247 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+.aurora-glyph {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(45% 30% at 16% 6%, rgba(216, 255, 89, 0.08), transparent 70%),
+    radial-gradient(40% 55% at 80% 12%, rgba(145, 115, 255, 0.11), transparent 72%);
+  animation: drift 22s linear infinite;
+  opacity: 0.72;
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-7%, 8%, 0);
+  }
+}
+
+.focus-chip-row {
+  margin: 0 0 16px;
+  padding: 6px;
+  display: flex;
+  gap: 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.focus-chip-row button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  min-height: 31px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.focus-chip-row button.is-active,
+.focus-chip-row button:hover {
+  color: #f2f3f8;
+  background: rgba(216, 255, 89, 0.2);
+}
+
+.focus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 11px;
+  border-radius: 999px;
+  background: rgba(146, 114, 255, 0.12);
+  color: #d4bcff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.focus-chip--active {
+  box-shadow: 0 0 0 1px rgba(216, 255, 89, 0.35);
+}
+
+.mission-card {
+  padding: 17px;
+}
+
+.journey-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.journey-title {
+  margin: 8px 0 7px;
+  font-size: 20px;
+  letter-spacing: 0.3px;
+}
+
+.journey-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.journey-stats {
+  margin-top: 13px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.journey-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.journey-progress {
+  margin-top: 11px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.journey-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--violet), #6dd7ff);
+  box-shadow: 0 0 22px rgba(146, 114, 255, 0.45);
+}
+
+.compat-badge {
+  margin-top: 10px;
+  font-size: 10px;
+  color: #dbdbdf;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+}
+
+.quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.quick-replies button {
+  border: 1px solid rgba(216, 255, 89, 0.2);
+  border-radius: 999px;
+  background: rgba(216, 255, 89, 0.08);
+  color: #e5f9b5;
+  min-height: 28px;
+  padding: 6px 10px;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.quick-replies button:hover {
+  background: rgba(216, 255, 89, 0.16);
+}
+
+.journey-onboarding {
+  padding: 4px;
+}
+
+.journey-onboarding h2 {
+  margin-top: 8px;
+}
+
+.journey-onboarding ol {
+  margin: 16px 0 0 16px;
+  line-height: 1.75;
+  color: #d8d8de;
+  font-size: 11px;
+}
+
+.journey-onboarding li + li {
+  margin-top: 8px;
+}
+
+.journey-onboarding .primary-button--wide {
+  margin-top: 18px;
+}
+
+.deck-actions {
+  position: relative;
+}
+
+.inline-hints,
+.deck-hints {
+  color: var(--muted);
+  margin-top: 11px;
+  font-size: 10px;
+}
+
+.inline-hints span,
+.deck-hints span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.inline-hints {
+  text-align: center;
+}
+
+.ai-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 33px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(91, 230, 243, 0.2);
+  background: rgba(91, 230, 243, 0.08);
+  color: var(--cyan);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.coach-safety {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 12px;
+  padding: 9px 10px;
+  font-size: 10px;
+  background: rgba(91, 230, 243, 0.06);
+  border: 1px solid rgba(91, 230, 243, 0.2);
+  color: #d6eeef;
+}
+
+.coach-list p {
+  margin: 0 0 8px;
+  color: #d9d9de;
+  line-height: 1.45;
+}
+
+@media (max-width: 840px) {
+  .focus-chip-row {
+    margin-top: 12px;
+  }
+}

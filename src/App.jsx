@@ -11,6 +11,7 @@ import {
   Clock3,
   Coffee,
   Compass,
+  Cpu,
   Database,
   Dumbbell,
   Flame,
@@ -28,14 +29,17 @@ import {
   Navigation,
   Palette,
   Plus,
+  Radar,
   Send,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Target,
   UserRound,
   Volume2,
   VolumeX,
+  WandSparkles,
   X,
   Zap,
 } from 'lucide-react';
@@ -134,7 +138,7 @@ const profiles = [
     vibe: 'Activa',
     mood: 'Fitness',
     status: 'Disponible mañana',
-    bio: 'Running suave, museos y conversaciones sin small talk. Cero presión, buena vibra.',
+    bio: 'Running suave, museos y conversaciones sin small talk.',
     tags: ['Running', 'Museos', 'Ramen'],
     plan: '5K social + desayuno',
     accent: 'cyan',
@@ -152,7 +156,7 @@ const profiles = [
     vibe: 'Curioso',
     mood: 'Cultura',
     status: 'Disponible esta semana',
-    bio: 'Diseño, arquitectura, terrazas y cualquier plan que termine en una buena historia.',
+    bio: 'Diseño, arquitectura, terrazas y cualquier plan que termine en buena historia.',
     tags: ['Diseño', 'Arquitectura', 'Rooftops'],
     plan: 'Ruta de arquitectura brutalista',
     accent: 'pink',
@@ -170,7 +174,7 @@ const profiles = [
     vibe: 'Foodie',
     mood: 'Café',
     status: 'Disponible hoy',
-    bio: 'Busco cómplices para probar lugares nuevos y calificar papas a la francesa con seriedad.',
+    bio: 'Busco cómplices para probar lugares nuevos y calificar con criterio profesional.',
     tags: ['Food spots', 'Cine', 'Memes'],
     plan: 'Tour de comfort food',
     accent: 'lime',
@@ -188,7 +192,7 @@ const profiles = [
     vibe: 'Creativa',
     mood: 'Creativo',
     status: 'Disponible hoy',
-    bio: 'Ilustración, bazares, jazz tranquilo y planes que no se sienten como entrevista.',
+    bio: 'Ilustración, bazares, jazz tranquilo y planes auténticos.',
     tags: ['Bazar', 'Jazz', 'Sketchbook'],
     plan: 'Bazar de diseño + café',
     accent: 'violet',
@@ -206,7 +210,7 @@ const profiles = [
     vibe: 'Activa',
     mood: 'Fitness',
     status: 'Libre en 1 hora',
-    bio: 'Senderismo, café de especialidad y planes sin postureo. Traigo playlist decente.',
+    bio: 'Senderismo, café de especialidad y planes sin postureo.',
     tags: ['Hike urbano', 'Café', 'Indie'],
     plan: 'Caminata al atardecer',
     accent: 'cyan',
@@ -224,7 +228,7 @@ const profiles = [
     vibe: 'Musical',
     mood: 'Música',
     status: 'Disponible hoy',
-    bio: 'Me gustan los planes chiquitos: música en vivo, librerías y comida callejera buena.',
+    bio: 'Me gustan planes chiquitos: música en vivo, librerías y comida callejera buena.',
     tags: ['Live music', 'Libros', 'Arepas'],
     plan: 'Sesión acústica + cena',
     accent: 'orange',
@@ -287,9 +291,9 @@ const initialPlans = [
     city: 'mty',
     title: 'Cerro suave + brunch',
     area: 'Chipinque',
-    time: 'Domingo · 07:30',
     people: 6,
     capacity: 9,
+    time: 'Domingo · 07:30',
     tint: 'cyan',
     icon: Dumbbell,
     point: { lat: 25.623, lng: -100.354 },
@@ -299,9 +303,9 @@ const initialPlans = [
     city: 'bog',
     title: 'Jazz íntimo + panadería',
     area: 'Chapinero',
-    time: 'Hoy · 20:00',
     people: 4,
     capacity: 7,
+    time: 'Hoy · 20:00',
     tint: 'orange',
     icon: Music2,
     point: { lat: 4.6522, lng: -74.0626 },
@@ -310,21 +314,28 @@ const initialPlans = [
 
 const timeFilters = ['Todos', 'Ahora', 'Hoy', 'Esta semana'];
 const moodFilters = ['Todos', 'Creativo', 'Café', 'Música', 'Fitness', 'Cultura'];
+const focusModes = ['explorar', 'conectar', 'organizar'];
+const quickReplyTemplates = [
+  '¿Te late si nos vemos en un lugar público y tranquilo para conocernos mejor?',
+  'Vi que te late {tag}; te propongo un plan corto y concreto.',
+  'Te dejo una opción: {plan}. ¿Qué te parece para hoy?',
+  'Me late la vibra. ¿La armamos para esta semana y vemos cómo se siente?'
+];
+const journeyMissions = [
+  {
+    title: 'Seguridad activa',
+    copy: 'Comparte solo ubicación aproximada y acuerda el punto exacto después de validar interés.',
+  },
+  {
+    title: 'Conexión clara',
+    copy: 'Abre con una propuesta concreta: lugar, duración y horario.',
+  },
+  {
+    title: 'Primer plan en un espacio público',
+    copy: 'Prioriza visibilidad y salida fácil para ambos como norma.',
+  },
+];
 const openFreeMapStyle = 'https://tiles.openfreemap.org/styles/fiord';
-
-function createMapPopup(title, detail) {
-  const content = document.createElement('div');
-  content.className = 'map-popup';
-
-  const titleNode = document.createElement('strong');
-  titleNode.textContent = title;
-
-  const detailNode = document.createElement('span');
-  detailNode.textContent = detail;
-
-  content.append(titleNode, detailNode);
-  return content;
-}
 
 const deterministicCoach = (profile, cityName) => ({
   suggestions: [
@@ -332,7 +343,7 @@ const deterministicCoach = (profile, cityName) => ({
     `Abre con algo específico: "Vi que te late ${profile.tags[0].toLowerCase()}; ¿armamos algo breve esta semana?"`,
     'Mantén la vibra ligera: 45-60 minutos, punto céntrico y salida fácil para ambos.',
   ],
-  safetyNote: `Comparte solo zona aproximada en ${cityName}. El punto exacto se acuerda cuando ambas personas confirman.`,
+  safetyNote: `Comparte solo zona aproximada en ${cityName}. El punto exacto se acuerda cuando ambos confirmen.`,
   fallback: true,
   provider: 'local',
 });
@@ -345,7 +356,7 @@ function Brand({ compact = false }) {
         <Sparkles size={compact ? 13 : 16} strokeWidth={2.7} />
       </span>
       <span className="brand__word">AuraLoop</span>
-      {!compact && <span className="brand__tag">LATAM MVP</span>}
+      {!compact && <span className="brand__tag">LATAM DEMO</span>}
     </div>
   );
 }
@@ -394,13 +405,7 @@ function Modal({ title, onClose, children, className = '' }) {
 
   return (
     <div className="modal-layer" role="presentation" onMouseDown={onClose}>
-      <section
-        className={`modal-card ${className}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+      <section className={`modal-card ${className}`} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}>
         <button className="icon-button modal-card__close" onClick={onClose} aria-label="Cerrar">
           <X size={19} />
         </button>
@@ -420,17 +425,12 @@ function SoundToggle({ enabled, onToggle }) {
 
 function initialsFor(user, fallback = 'JG') {
   const source = user?.displayName || user?.email || fallback;
-  const parts = source
-    .replace(/@.*/, '')
-    .split(/\s|\.|-/)
-    .filter(Boolean);
-
+  const parts = source.replace(/@.*/, '').split(/\s|\.|-/).filter(Boolean);
   return (parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : source.slice(0, 2)).toUpperCase();
 }
 
 function UserAvatar({ user, size = '', className = '' }) {
   const avatarClass = ['user-avatar', size ? `user-avatar--${size}` : '', className].filter(Boolean).join(' ');
-
   return (
     <div className={avatarClass}>
       {user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : <span>{initialsFor(user)}</span>}
@@ -439,13 +439,22 @@ function UserAvatar({ user, size = '', className = '' }) {
   );
 }
 
+function createMapPopup(title, detail) {
+  const content = document.createElement('div');
+  content.className = 'map-popup';
+  const titleNode = document.createElement('strong');
+  titleNode.textContent = title;
+  const detailNode = document.createElement('span');
+  detailNode.textContent = detail;
+  content.append(titleNode, detailNode);
+  return content;
+}
+
 function CoachPanel({ profile, city, userMood, activePlan }) {
   const [coach, setCoach] = useState(() => deterministicCoach(profile, city.name));
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    setCoach(deterministicCoach(profile, city.name));
-  }, [profile, city.name]);
+  useEffect(() => setCoach(deterministicCoach(profile, city.name)), [profile, city.name]);
 
   const askCoach = async () => {
     setLoading(true);
@@ -455,7 +464,6 @@ function CoachPanel({ profile, city, userMood, activePlan }) {
         setCoach(deterministicCoach(profile, city.name));
         return;
       }
-
       const response = await fetch('/api/aura-coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -474,7 +482,6 @@ function CoachPanel({ profile, city, userMood, activePlan }) {
           planContext: activePlan?.title || profile.plan,
         }),
       });
-
       if (!response.ok) throw new Error('coach_unavailable');
       const data = await response.json();
       const fallback = deterministicCoach(profile, city.name);
@@ -539,7 +546,6 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
         setMapFailed(true);
         return;
       }
-
       try {
         const maplibregl = await import('maplibre-gl');
         if (cancelled || !mapRef.current) return;
@@ -582,9 +588,7 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
             const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
               .setLngLat([item.point.lng, item.point.lat])
               .setPopup(
-                new maplibregl.Popup({ offset: 20, closeButton: false }).setDOMContent(
-                  createMapPopup(`${item.name}, ${item.age}`, `${item.area} · ${item.vibe}`),
-                ),
+                new maplibregl.Popup({ offset: 20, closeButton: false }).setDOMContent(createMapPopup(`${item.name}, ${item.age}`, `${item.area} · ${item.vibe}`)),
               )
               .addTo(map);
             markers.push(marker);
@@ -594,14 +598,9 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
             const element = document.createElement('div');
             element.className = 'map-marker map-marker--plan';
             element.innerHTML = '<span>+</span>';
-
             const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
               .setLngLat([plan.point.lng, plan.point.lat])
-              .setPopup(
-                new maplibregl.Popup({ offset: 18, closeButton: false }).setDOMContent(
-                  createMapPopup(plan.title, `${plan.area} · ${plan.time}`),
-                ),
-              )
+              .setPopup(new maplibregl.Popup({ offset: 18, closeButton: false }).setDOMContent(createMapPopup(plan.title, `${plan.area} · ${plan.time}`)))
               .addTo(map);
             markers.push(marker);
           });
@@ -613,11 +612,8 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
 
         map.once('styledata', () => window.setTimeout(activateMap, 250));
         map.once('load', activateMap);
-
         map.on('error', () => {
-          if (!cancelled && !loaded) {
-            setMapReady(false);
-          }
+          if (!cancelled && !loaded) setMapReady(false);
         });
       } catch {
         if (!cancelled) {
@@ -628,7 +624,6 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
     };
 
     initializeMap();
-
     return () => {
       cancelled = true;
       window.clearTimeout(fallbackTimer);
@@ -640,14 +635,9 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
 
   const centerMap = () => {
     if (mapInstance.current) {
-      mapInstance.current.flyTo({
-        center: [city.center.lng, city.center.lat],
-        zoom: 13.8,
-        essential: true,
-      });
+      mapInstance.current.flyTo({ center: [city.center.lng, city.center.lat], zoom: 13.8, essential: true });
       return;
     }
-
     onSelectProfileRef.current(profilesForCity[0]?.id);
   };
 
@@ -662,12 +652,7 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
           <div className="map-demo__roads map-demo__roads--three" />
           <div className="map-demo__park">{city.label.toUpperCase()}</div>
           {profilesForCity.slice(0, 4).map((item, index) => (
-            <button
-              key={item.id}
-              className={`map-person map-person--${index + 1}`}
-              onClick={() => onSelectProfileRef.current(item.id)}
-              aria-label={`Ver a ${item.name}`}
-            >
+            <button key={item.id} className={`map-person map-person--${index + 1}`} onClick={() => onSelectProfileRef.current(item.id)} aria-label={`Ver a ${item.name}`}>
               <AvatarArt profile={item} small />
               <span>{item.distance}</span>
             </button>
@@ -680,9 +665,13 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
       <div className="map-privacy">
         <ShieldCheck size={15} />
         <span>
-          <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>
+          <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
+            OpenFreeMap
+          </a>
           {' · '}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OSM</a>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            OSM
+          </a>
           {' · zonas aproximadas'}
         </span>
       </div>
@@ -695,6 +684,7 @@ function App() {
   const [timeFilter, setTimeFilter] = useState('Todos');
   const [moodFilter, setMoodFilter] = useState('Todos');
   const [viewMode, setViewMode] = useState('cards');
+  const [focusMode, setFocusMode] = useState('explorar');
   const [profileIndex, setProfileIndex] = useState(0);
   const [plans, setPlans] = useState(initialPlans);
   const [joinedPlans, setJoinedPlans] = useState(['photo']);
@@ -707,6 +697,7 @@ function App() {
   const [authUser, setAuthUser] = useState(null);
   const [authReady, setAuthReady] = useState(!hasFirebaseConfig);
   const [authBusy, setAuthBusy] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem('auraloop-onboarding-v1'));
   const plansRef = useRef(null);
   const toastTimer = useRef(null);
 
@@ -724,17 +715,15 @@ function App() {
         (timeFilter === 'Esta semana' && /semana|mañana|hoy|Libre/i.test(profileItem.status));
       return moodMatch && timeMatch;
     });
-
     return base.length ? base : profilesForCity;
   }, [moodFilter, profilesForCity, timeFilter]);
 
   const profile = filteredProfiles[profileIndex % filteredProfiles.length] || profilesForCity[0] || profiles[0];
-  const nextProfile = filteredProfiles[(profileIndex + 1) % filteredProfiles.length] || profile;
   const activePlan = plansForCity.find((plan) => joinedPlans.includes(plan.id)) || plansForCity[0];
-  const userName = authUser?.displayName?.split(' ')[0] || 'Jorge';
-  const userSubtitle = authUser?.email || 'Explorador local';
+  const userName = authUser?.displayName?.split(' ')[0] || 'Explorador';
+  const userSubtitle = authUser?.email || 'AuraLoop Demo';
   const userInitials = initialsFor(authUser);
-
+  const mission = useMemo(() => journeyMissions[profileIndex % journeyMissions.length], [profileIndex]);
   const nearbyCount = useMemo(() => {
     const cityBase = profilesForCity.length + plansForCity.length;
     const timeBoost = timeFilter === 'Ahora' ? -2 : timeFilter === 'Esta semana' ? 5 : 1;
@@ -745,22 +734,14 @@ function App() {
     localStorage.setItem('aura-sound', soundEnabled ? 'on' : 'off');
   }, [soundEnabled]);
 
-  useEffect(() => {
-    setProfileIndex(0);
-  }, [cityId, moodFilter, timeFilter]);
+  useEffect(() => setProfileIndex(0), [cityId, moodFilter, timeFilter]);
 
   useEffect(() => {
-    let active = true;
     const unsubscribe = subscribeToAuraAuth((user) => {
-      if (!active) return;
       setAuthUser(user);
       setAuthReady(true);
     });
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -773,6 +754,11 @@ function App() {
     });
   }, [authUser, city.id, city.label, city.radius]);
 
+  useEffect(() => {
+    if (!showOnboarding) return;
+    setModal({ type: 'onboarding' });
+  }, [showOnboarding]);
+
   const notify = (message, tone = 'default') => {
     setToast({ message, tone });
     window.clearTimeout(toastTimer.current);
@@ -783,12 +769,10 @@ function App() {
     if (!soundEnabled) return;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
-
     const context = new AudioContext();
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const frequencies = type === 'match' ? [440, 660, 880] : type === 'skip' ? [180, 130] : [520, 700];
-
     oscillator.type = 'sine';
     oscillator.frequency.value = frequencies[0];
     gain.gain.setValueAtTime(0.0001, context.currentTime);
@@ -804,43 +788,6 @@ function App() {
   };
 
   const advance = () => setProfileIndex((current) => (current + 1) % Math.max(filteredProfiles.length, 1));
-
-  const handleGoogleLogin = async () => {
-    if (!hasFirebaseConfig) {
-      notify('Firebase todavía no está conectado a este deploy');
-      return;
-    }
-
-    setAuthBusy(true);
-    try {
-      const result = await signInWithGoogle();
-      await upsertAuraUser(result.user, {
-        cityId: city.id,
-        cityLabel: city.label,
-        radius: city.radius,
-        onboardingSource: 'google-oauth',
-      });
-      notify(`Bienvenido, ${result.user.displayName?.split(' ')[0] || 'explorador'}`, 'match');
-    } catch (error) {
-      if (error?.code !== 'auth/popup-closed-by-user') {
-        notify('No se pudo conectar Google por ahora');
-      }
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    setAuthBusy(true);
-    try {
-      await signOutAura();
-      notify('Sesión cerrada');
-    } catch {
-      notify('No se pudo cerrar sesión');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
 
   const skipProfile = () => {
     playTone('skip');
@@ -895,11 +842,53 @@ function App() {
     setActiveNav(target);
     if (target === 'plans') {
       plansRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      notify('Mostrando planes cerca de ti');
+      notify(`Mostrando ${plansForCity.length} planes en ${city.name}`);
     }
     if (target === 'matches') setModal({ type: 'matches' });
     if (target === 'profile') setModal({ type: 'user-profile' });
     if (target === 'discover') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const onShortcut = (event) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      if (event.key === 'ArrowRight') advance();
+      if (event.key === 'ArrowLeft') setProfileIndex((current) => Math.max(current - 1, 0));
+      if (event.key === 'a') likeProfile();
+      if (event.key === 's') skipProfile();
+      if (event.key === 'w') waveProfile();
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [filteredProfiles.length, profile, city.id]);
+
+  const handleGoogleLogin = async () => {
+    if (!hasFirebaseConfig) {
+      notify('Firebase todavía no está conectado a este deploy');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const result = await signInWithGoogle();
+      await upsertAuraUser(result.user, { cityId: city.id, cityLabel: city.label, radius: city.radius, onboardingSource: 'google-oauth' });
+      notify(`Bienvenido, ${result.user.displayName?.split(' ')[0] || 'explorador'}`, 'match');
+    } catch (error) {
+      if (error?.code !== 'auth/popup-closed-by-user') notify('No se pudo conectar Google por ahora');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      await signOutAura();
+      notify('Sesión cerrada');
+    } catch {
+      notify('No se pudo cerrar sesión');
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   const createPlan = (event) => {
@@ -909,7 +898,6 @@ function App() {
     const area = String(formData.get('area') || city.label).trim();
     const hour = String(formData.get('hour') || '18:30');
     const capacity = Number(formData.get('capacity') || 6);
-
     const newPlan = {
       id: `custom-${Date.now()}`,
       city: city.id,
@@ -922,7 +910,6 @@ function App() {
       icon: Sparkles,
       point: city.center,
     };
-
     setPlans((current) => [newPlan, ...current]);
     setJoinedPlans((current) => [newPlan.id, ...current]);
     void writeAuraEvent(authUser?.uid, 'plan_created', {
@@ -935,9 +922,12 @@ function App() {
     notify('Plan creado en modo MVP');
   };
 
+  const compatibility = useMemo(() => Math.round((profile?.aura || 0) / 10), [profile?.aura]);
+
   return (
     <div className="app-bg">
       <div className="app-shell">
+        <div className="aurora-glyph" aria-hidden="true" />
         <header className="topbar">
           <Brand />
           <div className="city-switcher">
@@ -953,6 +943,14 @@ function App() {
             </button>
           </div>
           <div className="topbar__actions">
+            {focusMode === 'explorar' && (
+              <span className="focus-chip focus-chip--active">
+                <Compass size={14} /> descubrir
+              </span>
+            )}
+            <button className="icon-button icon-button--dark" onClick={() => setModal({ type: 'onboarding' })} aria-label="Abrir experiencia">
+              <Cpu size={19} />
+            </button>
             <SoundToggle enabled={soundEnabled} onToggle={() => setSoundEnabled((value) => !value)} />
             <button className="icon-button icon-button--dark" onClick={() => notify('Sin notificaciones pendientes')} aria-label="Notificaciones">
               <Bell size={19} />
@@ -967,6 +965,29 @@ function App() {
 
         <main className="dashboard-grid">
           <aside className="side-panel side-panel--left">
+            <section className="surface-card mission-card">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">JOURNEY ENGINE</p>
+                  <h3>Misión de hoy</h3>
+                </div>
+                <span className="journey-state">Foco: {focusMode}</span>
+              </div>
+              <p className="journey-title">{mission.title}</p>
+              <p className="journey-copy">{mission.copy}</p>
+              <div className="journey-stats">
+                <span>
+                  <Target size={14} /> Compatibilidad: {compatibility}
+                </span>
+                <span>
+                  <WandSparkles size={14} /> Coach listo
+                </span>
+              </div>
+              <div className="journey-progress">
+                <span style={{ width: `${Math.min(100, 45 + profileIndex * 11)}%` }} />
+              </div>
+            </section>
+
             <section className="user-card surface-card">
               <div className="user-card__head">
                 <UserAvatar user={authUser} />
@@ -1008,9 +1029,7 @@ function App() {
                 </div>
               </div>
               <div className={`auth-strip ${authUser ? 'is-signed-in' : ''}`}>
-                <span>
-                  {authUser ? <Database size={17} /> : <ShieldCheck size={17} />}
-                </span>
+                <span>{authUser ? <Database size={17} /> : <ShieldCheck size={17} />}</span>
                 <div>
                   <strong>{authUser ? 'Google conectado' : hasFirebaseConfig ? 'Google OAuth listo' : 'Firebase pendiente'}</strong>
                   <p>
@@ -1018,7 +1037,7 @@ function App() {
                       ? 'Tu perfil se sincroniza con Firestore.'
                       : hasFirebaseConfig
                         ? 'Conecta tu cuenta para guardar planes y matches.'
-                        : 'Agrega las variables Firebase para activar usuarios reales.'}
+                        : 'Agrega variables Firebase para activar usuarios reales.'}
                   </p>
                 </div>
                 {hasFirebaseConfig && (
@@ -1047,7 +1066,7 @@ function App() {
                       {filter === 'Creativo' && <Palette size={17} />}
                       {filter === 'Café' && <Coffee size={17} />}
                       {filter === 'Música' && <Music2 size={17} />}
-                      {filter === 'Fitness' && <Dumbbell size={17} />}
+                      {filter === 'Fitness' && <Flame size={17} />}
                       {filter === 'Cultura' && <Star size={17} />}
                     </span>
                     <span>{filter}</span>
@@ -1060,45 +1079,48 @@ function App() {
                   <label>
                     Distancia máxima <strong>{city.radius.replace('Radio de ', '')}</strong>
                   </label>
-                  <input type="range" min="1" max="12" defaultValue="4" onChange={(event) => notify(`Radio ajustado a ${event.target.value} km`)} />
+                  <input
+                    type="range"
+                    min="1"
+                    max="12"
+                    defaultValue="4"
+                    onChange={(event) => notify(`Radio ajustado a ${event.target.value} km`)}
+                  />
                   <label className="toggle-row">
                     <span>Solo perfiles verificados</span>
                     <input type="checkbox" defaultChecked />
                   </label>
                 </div>
               )}
-              <button
-                className="text-button"
-                onClick={() => {
-                  setMoodFilter('Todos');
-                  setTimeFilter('Todos');
-                  notify('Filtros restaurados');
-                }}
-              >
+              <button className="text-button" onClick={() => {
+                setMoodFilter('Todos');
+                setTimeFilter('Todos');
+                notify('Filtros restaurados');
+              }}>
                 Restaurar filtros
               </button>
-            </section>
-
-            <section className="safety-note">
-              <span>
-                <ShieldCheck size={20} />
-              </span>
-              <div>
-                <strong>Tu ubicación es privada</strong>
-                <p>Solo mostramos zonas aproximadas. Tú decides cuándo compartir un punto de encuentro.</p>
-              </div>
             </section>
           </aside>
 
           <section className="discovery-column">
+            <div className="focus-chip-row" aria-label="Modo de enfoque">
+              {focusModes.map((mode) => (
+                <button key={mode} className={focusMode === mode ? 'is-active' : ''} onClick={() => {
+                  setFocusMode(mode);
+                  notify(`Modo ${mode} activado`);
+                }}>
+                  {mode}
+                </button>
+              ))}
+            </div>
+
             <div className="discovery-topline">
               <div>
                 <div className="live-label">
                   <i /> {nearbyCount} señales con tu vibe cerca
                 </div>
                 <h1>
-                  ¿Con quién vas a{' '}
-                  <br />
+                  ¿Con quién vas a <br />
                   <span>farmear aura hoy?</span>
                 </h1>
               </div>
@@ -1126,10 +1148,14 @@ function App() {
             {viewMode === 'cards' ? (
               <div className="deck-area">
                 <div className="profile-card profile-card--back" aria-hidden="true">
-                  <AvatarArt profile={nextProfile} />
+                  <AvatarArt profile={filteredProfiles[(profileIndex + 1) % filteredProfiles.length] || profiles[0]} />
                 </div>
                 <article className="profile-card profile-card--front">
-                  <button className="profile-card__image" onClick={() => setModal({ type: 'profile', profile })} aria-label={`Ver perfil completo de ${profile.name}`}>
+                  <button
+                    className="profile-card__image"
+                    onClick={() => setModal({ type: 'profile', profile })}
+                    aria-label={`Ver perfil completo de ${profile.name}`}
+                  >
                     <AvatarArt profile={profile} />
                     <div className="image-overlay" />
                     <div className="profile-card__top">
@@ -1159,7 +1185,6 @@ function App() {
                       </div>
                     </div>
                   </button>
-
                   <div className="profile-card__content">
                     <div className="profile-vibe-row">
                       <span className="vibe-label">
@@ -1185,6 +1210,7 @@ function App() {
                       </div>
                       <ArrowUpRight size={17} />
                     </div>
+                    <div className="compat-badge">Compatibilidad con el modo {focusMode}: {compatibility}</div>
                   </div>
                 </article>
 
@@ -1200,9 +1226,9 @@ function App() {
                   </button>
                 </div>
                 <div className="action-labels">
-                  <span>Pasar</span>
-                  <span>Saludar</span>
-                  <span>Dar aura</span>
+                  <span>Pasar (←)</span>
+                  <span>Saludar (w)</span>
+                  <span>Dar aura (a)</span>
                 </div>
               </div>
             ) : (
@@ -1296,30 +1322,30 @@ function App() {
             <CoachPanel profile={profile} city={city} userMood={moodFilter} activePlan={activePlan} />
           </aside>
         </main>
-      </div>
 
-      <nav className="mobile-nav" aria-label="Navegación principal">
-        <button className={activeNav === 'discover' ? 'is-active' : ''} onClick={() => handleNavigation('discover')}>
-          <Compass size={21} />
-          <span>Descubrir</span>
-        </button>
-        <button className={activeNav === 'plans' ? 'is-active' : ''} onClick={() => handleNavigation('plans')}>
-          <CalendarDays size={21} />
-          <span>Planes</span>
-        </button>
-        <button className="mobile-nav__create" onClick={() => setModal({ type: 'create-plan' })} aria-label="Crear plan">
-          <Plus size={24} />
-        </button>
-        <button className={activeNav === 'matches' ? 'is-active' : ''} onClick={() => handleNavigation('matches')}>
-          <MessageCircle size={21} />
-          <span>Matches</span>
-          <i>{matches.length}</i>
-        </button>
-        <button className={activeNav === 'profile' ? 'is-active' : ''} onClick={() => handleNavigation('profile')}>
-          <UserRound size={21} />
-          <span>Perfil</span>
-        </button>
-      </nav>
+        <nav className="mobile-nav" aria-label="Navegación principal">
+          <button className={activeNav === 'discover' ? 'is-active' : ''} onClick={() => handleNavigation('discover')}>
+            <Compass size={21} />
+            <span>Descubrir</span>
+          </button>
+          <button className={activeNav === 'plans' ? 'is-active' : ''} onClick={() => handleNavigation('plans')}>
+            <CalendarDays size={21} />
+            <span>Planes</span>
+          </button>
+          <button className="mobile-nav__create" onClick={() => setModal({ type: 'create-plan' })} aria-label="Crear plan">
+            <Plus size={24} />
+          </button>
+          <button className={activeNav === 'matches' ? 'is-active' : ''} onClick={() => handleNavigation('matches')}>
+            <MessageCircle size={21} />
+            <span>Matches</span>
+            <i>{matches.length}</i>
+          </button>
+          <button className={activeNav === 'profile' ? 'is-active' : ''} onClick={() => handleNavigation('profile')}>
+            <UserRound size={21} />
+            <span>Perfil</span>
+          </button>
+        </nav>
+      </div>
 
       <Toast toast={toast} />
 
@@ -1371,31 +1397,22 @@ function App() {
               </div>
             </div>
             <div className="modal-actions">
-              <button
-                className="secondary-button"
-                onClick={() => {
-                  setModal(null);
-                  skipProfile();
-                }}
-              >
+              <button className="secondary-button" onClick={() => {
+                setModal(null);
+                skipProfile();
+              }}>
                 <X size={18} /> Pasar
               </button>
-              <button
-                className="primary-button"
-                onClick={() => {
-                  setModal(null);
-                  waveProfile();
-                }}
-              >
+              <button className="primary-button" onClick={() => {
+                setModal(null);
+                waveProfile();
+              }}>
                 <MessageCircle size={18} /> Saludar
               </button>
-              <button
-                className="primary-button primary-button--aura"
-                onClick={() => {
-                  setModal(null);
-                  likeProfile();
-                }}
-              >
+              <button className="primary-button primary-button--aura" onClick={() => {
+                setModal(null);
+                likeProfile();
+              }}>
                 <Sparkles size={18} /> Dar aura
               </button>
             </div>
@@ -1455,15 +1472,36 @@ function App() {
                 type="button"
                 onClick={(event) => {
                   const input = event.currentTarget.closest('.message-modal')?.querySelector('input');
+                  const suggestion = quickReplyTemplates[Math.floor(Math.random() * quickReplyTemplates.length)].replace(
+                    '{tag}',
+                    modal.profile.tags[0] || modal.profile.plan,
+                  );
                   if (input) {
-                    input.value = `¿Te late ${modal.profile.plan.toLowerCase()} esta semana?`;
+                    input.value = suggestion;
                     input.focus();
                   }
                 }}
-                aria-label="Usar sugerencia"
+                aria-label="Sugerencia rápida"
               >
-                <Plus size={15} />
+                <WandSparkles size={15} />
               </button>
+            </div>
+            <div className="quick-replies">
+              {quickReplyTemplates.map((reply) => (
+                <button
+                  key={reply}
+                  type="button"
+                  onClick={(event) => {
+                    const input = event.currentTarget.closest('.message-modal')?.querySelector('input');
+                    if (input) {
+                      input.value = reply.replace('{tag}', modal.profile.tags[0] || modal.profile.plan);
+                      input.focus();
+                    }
+                  }}
+                >
+                  {reply.replace('{tag}', modal.profile.tags[0] || modal.profile.plan)}
+                </button>
+              ))}
             </div>
           </div>
           <form
@@ -1573,9 +1611,7 @@ function App() {
             <Flame size={16} fill="currentColor" /> 640 aura esta semana
           </div>
           <div className={`auth-status-card ${authUser ? 'is-signed-in' : ''}`}>
-            <span>
-              {authUser ? <Database size={20} /> : <LogIn size={20} />}
-            </span>
+            <span>{authUser ? <Database size={20} /> : <LogIn size={20} />}</span>
             <div>
               <strong>{authUser ? 'Perfil guardado en Firestore' : hasFirebaseConfig ? 'Conecta Google para guardar tu aura' : 'Firebase Auth pendiente'}</strong>
               <p>
@@ -1637,13 +1673,10 @@ function App() {
               </span>
             </div>
           </div>
-          <button
-            className="primary-button primary-button--wide"
-            onClick={() => {
-              setModal(null);
-              notify('Modo edición MVP activado');
-            }}
-          >
+          <button className="primary-button primary-button--wide" onClick={() => {
+            setModal(null);
+            notify('Modo edición MVP activado');
+          }}>
             Editar perfil
           </button>
         </Modal>
@@ -1674,6 +1707,34 @@ function App() {
                 <ChevronRight size={17} />
               </button>
             ))}
+          </div>
+        </Modal>
+      )}
+
+      {modal?.type === 'onboarding' && (
+        <Modal title="Modo viaje" onClose={() => setModal(null)} className="list-modal">
+          <div className="journey-onboarding">
+            <p className="eyebrow">BIENVENIDO A AURA LOOP</p>
+            <h2>Diseñado para encuentros con intención</h2>
+            <p className="modal-subtitle">
+              Esta versión de demo activa una experiencia: enfoque, descubrimiento rápido, mensajes sugeridos y conexión gradual por modo.
+            </p>
+            <ol>
+              <li>Escoge un enfoque: explorar, conectar u organizar.</li>
+              <li>Abre 5 perfiles y deja que la app priorice.</li>
+              <li>Usa sugerencias de mensaje + contexto de ubicación pública.</li>
+            </ol>
+            <button
+              className="primary-button primary-button--wide"
+              onClick={() => {
+                localStorage.setItem('auraloop-onboarding-v1', 'done');
+                setShowOnboarding(false);
+                setModal(null);
+                notify('Modo viaje activado');
+              }}
+            >
+              <Sparkles size={16} /> Entendido, arranquemos
+            </button>
           </div>
         </Modal>
       )}
