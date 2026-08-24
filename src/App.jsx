@@ -40,6 +40,7 @@ import {
   Zap,
 } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import './styles.css';
 import {
   hasFirebaseConfig,
@@ -542,6 +543,7 @@ function LocationCanvas({ city, profilesForCity, plansForCity, onSelectProfile }
       try {
         const maplibregl = await import('maplibre-gl');
         if (cancelled || !mapRef.current) return;
+        maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
         const map = new maplibregl.Map({
           container: mapRef.current,
